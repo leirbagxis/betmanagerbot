@@ -16,8 +16,10 @@ type App struct {
 	createFolder *service.CreateFolderService
 	listFolders  *service.ListFoldersService
 	createEntry  *service.CreateEntryService
+	updateEntry  *service.UpdateEntryService
 	settleEntry  *service.SettleEntryService
 	deleteEntry  *service.DeleteEntryService
+	deleteFolder *service.DeleteFolderService
 	getDetails   *service.GetFolderDetailsService
 	sessions     *SessionManager
 	ids          IDGenerator
@@ -41,8 +43,10 @@ func NewWithRepositories(
 		createFolder: service.NewCreateFolderService(folderRepo),
 		listFolders:  service.NewListFoldersService(folderRepo),
 		createEntry:  service.NewCreateEntryService(folderRepo, entryRepo),
+		updateEntry:  service.NewUpdateEntryService(folderRepo, entryRepo),
 		settleEntry:  service.NewSettleEntryService(folderRepo, entryRepo),
 		deleteEntry:  service.NewDeleteEntryService(folderRepo, entryRepo),
+		deleteFolder: service.NewDeleteFolderService(folderRepo),
 		getDetails:   service.NewGetFolderDetailsService(folderRepo, entryRepo),
 		sessions:     NewSessionManager(),
 		ids:          idGen,
@@ -113,6 +117,20 @@ func (a *App) ListFolders(userID string) ([]FolderView, error) {
 	}
 
 	return result, nil
+}
+
+func (a *App) DeleteFolder(input DeleteFolderInput) error {
+	if err := validateRequired(input.UserID, ErrInvalidUserID); err != nil {
+		return err
+	}
+	if err := validateRequired(input.FolderID, ErrInvalidFolderID); err != nil {
+		return err
+	}
+
+	return a.deleteFolder.Execute(service.DeleteFolderInput{
+		UserID:   input.UserID,
+		FolderID: input.FolderID,
+	})
 }
 
 func (a *App) ShowFolder(userID, folderID string) (FolderDetailsView, error) {
@@ -379,11 +397,7 @@ func (a *App) ContinueCreateFolderFlow(input ContinueCreateFolderInput) (Continu
 			return ContinueCreateFolderResult{}, err
 		}
 
-		folder, err := a.CreateFolderAutoID(
-			input.UserID,
-			session.Name,
-			bankroll,
-		)
+		folder, err := a.CreateFolderAutoID(input.UserID, session.Name, bankroll)
 		if err != nil {
 			return ContinueCreateFolderResult{}, err
 		}
@@ -399,4 +413,97 @@ func (a *App) ContinueCreateFolderFlow(input ContinueCreateFolderInput) (Continu
 	default:
 		return ContinueCreateFolderResult{}, ErrInvalidSessionStep
 	}
+}
+
+func (a *App) StartEditEntry(userID, folderID, entryID, field string) error {
+	if err := validateRequired(userID, ErrInvalidUserID); err != nil {
+		return err
+	}
+	if err := validateRequired(folderID, ErrInvalidFolderID); err != nil {
+		return err
+	}
+	if err := validateRequired(entryID, ErrInvalidEntryID); err != nil {
+		return err
+	}
+
+	return a.sessions.StartEditEntry(userID, folderID, entryID, field)
+}
+
+func (a *App) GetEditEntry(userID string) (EditEntryDraftView, error) {
+	if err := validateRequired(userID, ErrInvalidUserID); err != nil {
+		return EditEntryDraftView{}, err
+	}
+
+	session, err := a.sessions.GetEditEntry(userID)
+	if err != nil {
+		return EditEntryDraftView{}, err
+	}
+
+	return EditEntryDraftView{
+		FolderID: session.FolderID,
+		EntryID:  session.EntryID,
+		Field:    session.Field,
+		Buffer:   session.Buffer,
+	}, nil
+}
+
+func (a *App) UpdateEditEntryBuffer(userID, buffer string) error {
+	session, err := a.sessions.GetEditEntry(userID)
+	if err != nil {
+		return err
+	}
+	session.Buffer = buffer
+	return a.sessions.SaveEditEntry(session)
+}
+
+func (a *App) CancelEditEntry(userID string) error {
+	if err := validateRequired(userID, ErrInvalidUserID); err != nil {
+		return err
+	}
+
+	a.sessions.DeleteEditEntry(userID)
+	return nil
+}
+
+func (a *App) UpdateEntryName(userID, entryID, newName string) error {
+	newName = normalizeInput(newName)
+	if newName == "" {
+		return ErrInvalidEntryID
+	}
+
+	_, err := a.updateEntry.Execute(service.UpdateEntryInput{
+		UserID:  userID,
+		EntryID: entryID,
+		Name:    &newName,
+	})
+	return err
+}
+
+func (a *App) UpdateEntryDescription(userID, entryID, newDescription string) error {
+	newDescription = normalizeInput(newDescription)
+
+	_, err := a.updateEntry.Execute(service.UpdateEntryInput{
+		UserID:      userID,
+		EntryID:     entryID,
+		Description: &newDescription,
+	})
+	return err
+}
+
+func (a *App) UpdateEntryStake(userID, entryID string, stake float64) error {
+	_, err := a.updateEntry.Execute(service.UpdateEntryInput{
+		UserID:  userID,
+		EntryID: entryID,
+		Stake:   &stake,
+	})
+	return err
+}
+
+func (a *App) UpdateEntryOdd(userID, entryID string, odd float64) error {
+	_, err := a.updateEntry.Execute(service.UpdateEntryInput{
+		UserID:  userID,
+		EntryID: entryID,
+		Odd:     &odd,
+	})
+	return err
 }

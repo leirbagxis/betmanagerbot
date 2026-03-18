@@ -102,3 +102,19 @@ func (r *FolderRepository) ListByUserID(userID string) ([]domain.Folder, error) 
 
 	return result, nil
 }
+
+func (r *FolderRepository) Delete(id string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	cmd, err := r.db.Exec(ctx, `DELETE FROM folders WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+
+	if cmd.RowsAffected() == 0 {
+		return ErrFolderNotFound
+	}
+
+	return nil
+}

@@ -17,18 +17,16 @@ type SessionManager struct {
 
 	entrySessions  map[string]CreateEntrySession
 	folderSessions map[string]CreateFolderSession
+	editEntry      map[string]EditEntrySession
 }
 
 func NewSessionManager() *SessionManager {
 	return &SessionManager{
 		entrySessions:  make(map[string]CreateEntrySession),
 		folderSessions: make(map[string]CreateFolderSession),
+		editEntry:      make(map[string]EditEntrySession),
 	}
 }
-
-//
-// ENTRY FLOW
-//
 
 type CreateEntryStep string
 
@@ -113,10 +111,6 @@ func (s CreateEntrySession) NextStep() (CreateEntryStep, error) {
 	}
 }
 
-//
-// FOLDER FLOW
-//
-
 type CreateFolderStep string
 
 const (
@@ -175,6 +169,60 @@ func (m *SessionManager) DeleteCreateFolder(userID string) {
 	defer m.mu.Unlock()
 
 	delete(m.folderSessions, userID)
+}
+
+type EditEntrySession struct {
+	UserID   string
+	EntryID  string
+	FolderID string
+	Field    string
+	Buffer   string
+}
+
+func (m *SessionManager) StartEditEntry(userID, folderID, entryID, field string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.editEntry[userID] = EditEntrySession{
+		UserID:   userID,
+		EntryID:  entryID,
+		FolderID: folderID,
+		Field:    field,
+		Buffer:   "",
+	}
+
+	return nil
+}
+
+func (m *SessionManager) GetEditEntry(userID string) (EditEntrySession, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	session, ok := m.editEntry[userID]
+	if !ok {
+		return EditEntrySession{}, ErrSessionNotFound
+	}
+
+	return session, nil
+}
+
+func (m *SessionManager) SaveEditEntry(session EditEntrySession) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if _, ok := m.editEntry[session.UserID]; !ok {
+		return ErrSessionNotFound
+	}
+
+	m.editEntry[session.UserID] = session
+	return nil
+}
+
+func (m *SessionManager) DeleteEditEntry(userID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	delete(m.editEntry, userID)
 }
 
 func normalizeInput(v string) string {

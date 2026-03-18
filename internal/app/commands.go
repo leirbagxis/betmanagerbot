@@ -61,6 +61,13 @@ type CreateEntryDraftView struct {
 	Stake       float64
 }
 
+type EditEntryDraftView struct {
+	FolderID string
+	EntryID  string
+	Field    string
+	Buffer   string
+}
+
 type ContinueCreateFolderInput struct {
 	UserID string
 	Value  string
@@ -70,6 +77,11 @@ type ContinueCreateFolderResult struct {
 	Done          bool
 	PromptMessage string
 	CreatedFolder *FolderView
+}
+
+type DeleteFolderInput struct {
+	UserID   string
+	FolderID string
 }
 
 func validateRequired(value string, err error) error {

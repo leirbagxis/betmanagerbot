@@ -8,6 +8,8 @@ import (
 	"github.com/go-telegram/bot/models"
 
 	"betmanagerbot/internal/app"
+	"betmanagerbot/internal/telegram/keyboard"
+	"betmanagerbot/internal/telegram/render"
 )
 
 func TextFlow(a *app.App) bot.HandlerFunc {
@@ -27,7 +29,39 @@ func TextFlow(a *app.App) bot.HandlerFunc {
 
 		userID := fmt.Sprintf("%d", update.Message.From.ID)
 
-		// Fluxo de criação de entrada
+		editSession, err := a.GetEditEntry(userID)
+		if err == nil {
+			switch editSession.Field {
+			case "name":
+				err := a.UpdateEntryName(userID, editSession.EntryID, text)
+				if err != nil {
+					_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+						ChatID: update.Message.Chat.ID,
+						Text:   fmt.Sprintf("erro: %v", err),
+					})
+					return
+				}
+
+				_ = a.CancelEditEntry(userID)
+				sendUpdatedEntry(ctx, b, update.Message.Chat.ID, a, userID, editSession.FolderID, editSession.EntryID)
+				return
+
+			case "description":
+				err := a.UpdateEntryDescription(userID, editSession.EntryID, text)
+				if err != nil {
+					_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+						ChatID: update.Message.Chat.ID,
+						Text:   fmt.Sprintf("erro: %v", err),
+					})
+					return
+				}
+
+				_ = a.CancelEditEntry(userID)
+				sendUpdatedEntry(ctx, b, update.Message.Chat.ID, a, userID, editSession.FolderID, editSession.EntryID)
+				return
+			}
+		}
+
 		if _, err := a.GetCreateEntryDraft(userID); err == nil {
 			result, err := a.ContinueCreateEntry(app.ContinueCreateEntryInput{
 				UserID: userID,
@@ -48,7 +82,6 @@ func TextFlow(a *app.App) bot.HandlerFunc {
 			return
 		}
 
-		// Fluxo de criação de pasta
 		result, err := a.ContinueCreateFolderFlow(app.ContinueCreateFolderInput{
 			UserID: userID,
 			Value:  text,
@@ -60,7 +93,7 @@ func TextFlow(a *app.App) bot.HandlerFunc {
 			}
 
 			if result.Done && result.CreatedFolder != nil {
-				params.ReplyMarkup = folderCreatedKeyboard(result.CreatedFolder.ID)
+				params.ReplyMarkup = openFolderKeyboard(result.CreatedFolder.ID)
 			}
 
 			_, _ = b.SendMessage(ctx, params)
@@ -69,15 +102,38 @@ func TextFlow(a *app.App) bot.HandlerFunc {
 	}
 }
 
-func folderCreatedKeyboard(folderID string) *models.InlineKeyboardMarkup {
-	return &models.InlineKeyboardMarkup{
-		InlineKeyboard: [][]models.InlineKeyboardButton{
-			{
-				{
-					Text:         "📂 Abrir pasta",
-					CallbackData: fmt.Sprintf("f:%s", folderID),
-				},
-			},
-		},
+func sendUpdatedEntry(
+	ctx context.Context,
+	b *bot.Bot,
+	chatID int64,
+	a *app.App,
+	userID, folderID, entryID string,
+) {
+	details, err := a.ShowFolder(userID, folderID)
+	if err != nil {
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatID,
+			Text:   fmt.Sprintf("erro: %v", err),
+		})
+		return
+	}
+
+	var found *app.EntryView
+	for i := range details.Entries {
+		if details.Entries[i].ID == entryID {
+			found = &details.Entries[i]
+			break
+		}
+	}
+
+	if found != nil {
+		entryText := render.EntryDetails(details.Name, *found)
+
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID:      chatID,
+			Text:        entryText,
+			ParseMode:   models.ParseModeHTML,
+			ReplyMarkup: keyboard.EntryDetails(folderID, entryID, string(found.Status) != "pending"),
+		})
 	}
 }

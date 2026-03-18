@@ -34,7 +34,14 @@ func EntriesList(folderID string, entryIDsAndNames [][2]string) *models.InlineKe
 }
 
 func EntryDetails(folderID, entryID string, settled bool) *models.InlineKeyboardMarkup {
-	rows := make([][]models.InlineKeyboardButton, 0, 4)
+	rows := make([][]models.InlineKeyboardButton, 0, 5)
+
+	rows = append(rows, []models.InlineKeyboardButton{
+		{
+			Text:         "✏️ Editar",
+			CallbackData: fmt.Sprintf("ee:%s:%s", folderID, entryID),
+		},
+	})
 
 	if !settled {
 		rows = append(rows, []models.InlineKeyboardButton{
@@ -72,6 +79,43 @@ func EntryDetails(folderID, entryID string, settled bool) *models.InlineKeyboard
 
 	return &models.InlineKeyboardMarkup{
 		InlineKeyboard: rows,
+	}
+}
+
+func EditEntryMenu(folderID, entryID string) *models.InlineKeyboardMarkup {
+	return &models.InlineKeyboardMarkup{
+		InlineKeyboard: [][]models.InlineKeyboardButton{
+			{
+				{
+					Text:         "Nome",
+					CallbackData: fmt.Sprintf("een:%s:%s", folderID, entryID),
+				},
+			},
+			{
+				{
+					Text:         "Descrição",
+					CallbackData: fmt.Sprintf("eed:%s:%s", folderID, entryID),
+				},
+			},
+			{
+				{
+					Text:         "Stake",
+					CallbackData: fmt.Sprintf("ees:%s:%s", folderID, entryID),
+				},
+			},
+			{
+				{
+					Text:         "Odd",
+					CallbackData: fmt.Sprintf("eeo:%s:%s", folderID, entryID),
+				},
+			},
+			{
+				{
+					Text:         "🔙 Voltar",
+					CallbackData: fmt.Sprintf("eeb:%s:%s", folderID, entryID),
+				},
+			},
+		},
 	}
 }
 

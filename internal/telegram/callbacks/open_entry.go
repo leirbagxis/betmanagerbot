@@ -64,14 +64,11 @@ func OpenEntry(a *app.App) bot.HandlerFunc {
 		text := render.EntryDetails(details.Name, *found)
 
 		_, _ = b.EditMessageText(ctx, &bot.EditMessageTextParams{
-			ChatID:    update.CallbackQuery.Message.Message.Chat.ID,
-			MessageID: update.CallbackQuery.Message.Message.ID,
-			Text:      text,
-			ReplyMarkup: keyboard.EntryDetails(
-				folderID,
-				entryID,
-				found.Status != domain.StatusPending,
-			),
+			ChatID:      update.CallbackQuery.Message.Message.Chat.ID,
+			MessageID:   update.CallbackQuery.Message.Message.ID,
+			Text:        text,
+			ParseMode:   models.ParseModeHTML,
+			ReplyMarkup: keyboard.EntryDetails(folderID, entryID, found.Status != domain.StatusPending),
 		})
 
 		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{

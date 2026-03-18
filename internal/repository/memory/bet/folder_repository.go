@@ -10,20 +10,18 @@ import (
 
 var ErrFolderNotFound = errors.New("folder not found")
 
-type FolderReposistory struct {
+type FolderRepository struct {
 	mu      sync.RWMutex
 	folders map[string]domain.Folder
 }
 
-func NewFolderRepository() *FolderReposistory {
-	return &FolderReposistory{
+func NewFolderRepository() *FolderRepository {
+	return &FolderRepository{
 		folders: make(map[string]domain.Folder),
 	}
 }
 
-func (r *FolderReposistory) Save(
-	folder domain.Folder,
-) error {
+func (r *FolderRepository) Save(folder domain.Folder) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -31,9 +29,7 @@ func (r *FolderReposistory) Save(
 	return nil
 }
 
-func (r *FolderReposistory) GetByID(
-	id string,
-) (domain.Folder, error) {
+func (r *FolderRepository) GetByID(id string) (domain.Folder, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -45,9 +41,7 @@ func (r *FolderReposistory) GetByID(
 	return folder, nil
 }
 
-func (r *FolderReposistory) ListByUserID(
-	userID string,
-) ([]domain.Folder, error) {
+func (r *FolderRepository) ListByUserID(userID string) ([]domain.Folder, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -63,4 +57,16 @@ func (r *FolderReposistory) ListByUserID(
 	})
 
 	return result, nil
+}
+
+func (r *FolderRepository) Delete(id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if _, ok := r.folders[id]; !ok {
+		return ErrFolderNotFound
+	}
+
+	delete(r.folders, id)
+	return nil
 }

@@ -6,6 +6,7 @@ type FolderRepository interface {
 	Save(folder domain.Folder) error
 	GetByID(id string) (domain.Folder, error)
 	ListByUserID(userID string) ([]domain.Folder, error)
+	Delete(id string) error
 }
 
 type EntryRepository interface {
